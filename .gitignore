@@ -1,0 +1,8 @@
+.env.deploy
+.env.deploy.*
+app/.env
+app/node_modules/
+app/target/
+app/public/build/
+app/public/hot
+graphify-out/
