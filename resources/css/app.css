@@ -1,10 +1,7 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 
 @source '../js';
-
-@source not '../../src';
-@source not '../../storage';
-@source not '../../target';
+@source '../views';
 
 @theme {
     --font-sans:

@@ -22,7 +22,7 @@ Complete the work in the phases below. Inspect the workspace before changing it.
 
 ## Phase 1: Initialize the application
 
-1. If this directory is a suitable empty project directory, initialize Laravel Rust here with the currently supported CLI command (expected form: `laravel new . --rust`). If it contains unrelated files or an existing project, create the application in `app/` unless that path is already in use. Preserve all existing work.
+1. Keep the Laravel Rust application at the repository root. For a fresh repository, initialize it with the supported Laravel CLI command. For this existing repository, use the checked-in application and preserve all existing work.
 2. If Laravel CLI is missing, verify the current official installation method first. Do not pipe an unreviewed remote script directly into a shell. If installation requires machine-level changes, report the exact command and ask the user before running it.
 3. Inspect the generated project structure, built-in skills, migration examples, commands, and runtime configuration. Use generated project conventions instead of assumptions in this prompt.
 

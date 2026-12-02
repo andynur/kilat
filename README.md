@@ -1,6 +1,6 @@
 # Laravel Rust Staging App
 
-This repository contains a Laravel Rust application in `app/` and a deployment path for an Ubuntu staging VPS.
+This repository contains a Laravel Rust application with Inertia, React, TypeScript, and Tailwind CSS. It includes a deployment path for an Ubuntu staging VPS.
 
 ## Flash Sale Engine
 
@@ -10,19 +10,27 @@ This repository contains a Laravel Rust application in `app/` and a deployment p
 
 ## Local development
 
-Install the Laravel CLI and Rust toolchain. Copy `app/.env.example` to `app/.env`. Then run:
+Install Rust and the Node.js version specified in `package.json`. From the repository root, create a local environment and key on first setup.
 
 ```sh
-cd app
-cargo run
+cp .env.example .env
+cargo run -- key:generate
 ```
 
-The app uses SQLite at `app/storage/app/database.sqlite`. The generated `/up` route is the health endpoint. Laravel Rust reads `SERVER_HOST` and `SERVER_PORT`; keep the `HOST` and `PORT` aliases in sync when running locally. The systemd service maps those aliases to the framework settings.
+Then apply migrations, install frontend dependencies, and start the development processes.
+
+```sh
+cargo run -- migrate
+npm ci
+npm run dev
+```
+
+The app uses SQLite at `storage/app/database.sqlite`. The generated `/up` route is the health endpoint. Laravel Rust reads `SERVER_HOST` and `SERVER_PORT`; keep the `HOST` and `PORT` aliases in sync when running locally. The systemd service maps those aliases to the framework settings.
 
 ## Agent setup
 
 - `AGENTS.md` is the project-wide instruction file. `CLAUDE.md` imports it.
-- `app/.agents/skills/` contains the Laravel Rust skills generated for the installed framework version.
+- `.agents/skills/` contains both project skills and the Laravel Rust skills generated for the installed framework version.
 - `.agents/skills/karpathy-guidelines/` adapts [the upstream skill](https://github.com/forrestchang/andrej-karpathy-skills) for this project.
 - `.agents/skills/graphify/` is installed for this repository by `graphify install --project --platform agents`.
 - `.agents/skills/caveman/` contains the [upstream Caveman skill](https://github.com/JuliusBrussee/caveman). Invoke it when concise response style is useful.
@@ -57,7 +65,6 @@ The web process and queue worker run as the `laravel-rust` user in separate syst
    Generate an app key with the local binary and set the result in the shared environment file:
 
    ```sh
-   cd app
    cargo run -- key:generate --show
    ```
 
@@ -108,3 +115,9 @@ sudo journalctl -u laravel-rust.service -n 100 --no-pager
 sudo journalctl -u laravel-rust-queue.service -n 100 --no-pager
 sudo journalctl -u caddy.service -n 100 --no-pager
 ```
+
+## Laravel Rust resources
+
+- [Framework documentation](https://laravel.com/rust/docs) and [installation guide](https://laravel.com/rust/docs/installation)
+- [Laravel community code of conduct](https://laravel.com/docs/contributions#code-of-conduct)
+- [License](LICENSE.md)

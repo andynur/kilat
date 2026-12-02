@@ -1,8 +1,26 @@
-.env.deploy
-.env.deploy.*
-app/.env
-app/node_modules/
-app/target/
-app/public/build/
-app/public/hot
-graphify-out/
+# Rust
+/target
+
+# Node and Vite
+/node_modules
+/.vite
+
+# Local SQLite data and logs
+/storage/app/*.sqlite*
+/storage/logs/*.log
+
+# Vite build output and dev server hot file
+/public/build
+/public/hot
+
+# Vite SSR bundle
+/bootstrap/ssr
+
+# Local environment
+.env
+/.cargo/config.local.toml
+
+# Deployment and agent artifacts
+/.env.deploy
+/.env.deploy.*
+/graphify-out/

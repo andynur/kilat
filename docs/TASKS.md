@@ -1,7 +1,8 @@
 # Flash Sale Engine task list
 
-Start with FS-01. Close each task when its acceptance evidence is recorded.
+Close each task when its acceptance evidence is recorded.
 
+- [x] **FS-00 — Repository layout.** Move the Laravel Rust application to the repository root and consolidate agent skills. Verified Rust and frontend checks, SQLite CI tests from a clean snapshot, fresh SQLite migrations, and deployment script syntax.
 - [ ] **FS-01 — Round schema and fixtures.** Add round and claim models, migrations, and operator commands for fresh rounds and test accounts. Migrate a fresh SQLite DB and an existing starter DB. Verify a reproducible round with 100 units and a 60-second window, stock bounds, foreign keys, and a unique round/account pair.
 - [ ] **FS-02 — Sessions and access.** After FS-01, add sign-in and sign-out for provisioned demo accounts. Verify session rotation, CSRF, throttling, rejected guest writes, and access limited to the signed-in viewer's claim.
 - [ ] **FS-03 — Claims and snapshots.** After FS-02, implement the web route contracts in the [PRD](PRD.md). Use framework extractors where applicable and bind SQL values. Test new and repeat claims, exact time boundaries, sold out, lock handling, and rollback. Run concurrent claims against a shared file-backed SQLite database and reconcile stock and claim totals.
@@ -13,8 +14,8 @@ Start with FS-01. Close each task when its acceptance evidence is recorded.
 
 ## File layout
 
-Keep the generated application and deploy structure. Put sale and claim models in app/src/models/, routes in app/src/routes/web.rs, and sale, claim, and snapshot handlers under app/src/http/handlers/. Keep the transaction with the claim handler while it has one caller. Put broadcast events in app/src/events/ and sale pages and screen-local components under app/resources/js/pages/Sales/. Use app/tests/ for feature tests, deploy/ for operations, and add tools/load/ when the harness lands.
+Keep the generated application and deploy structure. Put sale and claim models in src/models/, routes in src/routes/web.rs, and sale, claim, and snapshot handlers under src/http/handlers/. Keep the transaction with the claim handler while it has one caller. Put broadcast events in src/events/ and sale pages and screen-local components under resources/js/pages/Sales/. Use tests/ for feature tests, deploy/ for operations, and add tools/load/ when the harness lands.
 
 ## Verification commands
 
-From app/, run `cargo check`, `cargo test`, and `cargo fmt --check` for Rust changes. Use `cargo clippy --all-targets` during release verification. Run `npm run types:check`, `npm run check`, and `npm run build` for frontend changes. Run `bash -n` and ShellCheck when installed for changed deployment scripts. Record the exact commands, results, and staging evidence.
+From the repository root, run `cargo check`, `cargo test`, and `cargo fmt --check` for Rust changes. Use `cargo clippy --all-targets` during release verification. Run `npm run types:check`, `npm run check`, and `npm run build` for frontend changes. Run `bash -n` and ShellCheck when installed for changed deployment scripts. Record the exact commands, results, and staging evidence.

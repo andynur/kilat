@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-APP_ROOT=$ROOT_DIR/app
-ENV_FILE=$ROOT_DIR/.env.deploy
+APP_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ENV_FILE=$APP_ROOT/.env.deploy
 FILE_VPS_HOST=
 FILE_VPS_USER=
 FILE_VPS_ARCH=
