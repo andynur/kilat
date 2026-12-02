@@ -1,8 +1,9 @@
+use app::events::StockUpdated;
 use app::models::{Claim, SaleRound, User};
-use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::{broadcast, db};
 
 #[laravel::test]
 async fn claims_obey_exact_boundaries_and_remain_recoverable(app: Application) -> laravel::Result<()> {
@@ -136,6 +137,7 @@ async fn sold_out_round_keeps_confirmation_and_exposes_only_public_snapshot(app:
 
 #[laravel::test]
 async fn failed_claim_insert_rolls_back_stock_and_version(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
     let round = round(1).await?;
     let user = User::factory().create().await?;
     let _clock = app.travel_to(round.opens_at);
@@ -156,6 +158,7 @@ async fn failed_claim_insert_rolls_back_stock_and_version(app: Application) -> l
     let current = SaleRound::find_or_fail(round.id).await?;
     assert_eq!((current.remaining_stock, current.stock_version), (1, 0));
     assert_eq!(Claim::query().count().await?, 0);
+    broadcasts.assert_nothing_broadcasted();
 
     db::query!("DROP TRIGGER reject_claim").unprepared().await?;
     app.post(&url)
@@ -166,6 +169,41 @@ async fn failed_claim_insert_rolls_back_stock_and_version(app: Application) -> l
     let current = SaleRound::find_or_fail(round.id).await?;
     assert_eq!((current.remaining_stock, current.stock_version), (0, 1));
     assert_eq!(Claim::query().count().await?, 1);
+    broadcasts.assert_broadcasted_times::<StockUpdated>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_new_claims_queue_public_stock_updates(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let round = round(2).await?;
+    let first = User::factory().create().await?;
+    let second = User::factory().create().await?;
+    let url = format!("/sales/{}/claims", round.id);
+    let _clock = app.travel_to(round.opens_at);
+
+    for (user, status) in [(&first, 201), (&first, 200), (&second, 201)] {
+        app.post(&url)
+            .acting_as(user)
+            .header("Accept", "application/json")
+            .await
+            .assert_status(status);
+    }
+
+    broadcasts.assert_broadcasted_times::<StockUpdated>(2);
+    for version in [1, 2] {
+        broadcasts.assert_broadcasted_where::<StockUpdated>(|event| {
+            event.name == "stock.updated"
+                && event.channels == [format!("sales.{}", round.id)]
+                && event.queued
+                && event.payload
+                    == json!({
+                        "roundId": round.id.to_string(),
+                        "remainingStock": 2 - version,
+                        "stockVersion": version,
+                    })
+        });
+    }
     Ok(())
 }
 

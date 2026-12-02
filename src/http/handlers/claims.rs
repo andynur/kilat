@@ -4,6 +4,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::events::StockUpdated;
 use crate::models::{Claim, SaleRound, User};
 
 pub async fn store(
@@ -74,6 +75,25 @@ async fn claim(round_id: i64, user_id: i64) -> laravel::Result<(StatusCode, Json
             user_id
         })
         .await?;
+        let round = SaleRound::find_or_fail(round_id).await?;
+        let event = StockUpdated {
+            round_id: round_id.to_string(),
+            remaining_stock: round.remaining_stock,
+            stock_version: round.stock_version,
+        };
+        db::after_commit(async move || {
+            if let Err(error) = event.dispatch().await {
+                tracing::error!(
+                    round_id,
+                    stock_version = round.stock_version,
+                    %error,
+                    "Could not enqueue committed stock update; check the broadcast queue"
+                );
+            }
+            Ok(())
+        })
+        .await?;
+
         Ok(confirmation(StatusCode::CREATED, claim.id))
     })
     .await;
