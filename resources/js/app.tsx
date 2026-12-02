@@ -8,6 +8,12 @@ void createInertiaApp({
     },
 });
 
+if (typeof document !== 'undefined') {
+    router.on('navigate', ({ detail: { page } }) => {
+        document.documentElement.lang = ['Sales/Show', 'Auth/Login'].includes(page.component) ? 'id' : 'en';
+    });
+}
+
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {
         event.preventDefault();

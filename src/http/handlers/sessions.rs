@@ -5,7 +5,13 @@ use laravel::prelude::*;
 
 use crate::models::User;
 
-use super::welcome;
+use super::{sales, welcome};
+
+#[laravel::query]
+pub struct SaleReturn {
+    #[validate(min_value(1))]
+    sale: Option<i64>,
+}
 
 #[laravel::input]
 #[validate(anyone)]
@@ -18,13 +24,25 @@ pub struct SignIn {
 }
 
 #[laravel::auth::page(login)]
-pub async fn create() -> Page {
-    inertia::render("Auth/Login", props! {})
+pub async fn create(Query(destination): Query<SaleReturn>) -> Page {
+    inertia::render(
+        "Auth/Login",
+        props! {
+            roundId => destination.sale.map(|id| id.to_string()),
+        },
+    )
 }
 
-pub async fn store(auth: Auth<User>, Valid(form): Valid<SignIn>) -> laravel::Result<Redirect> {
+pub async fn store(
+    auth: Auth<User>,
+    Query(destination): Query<SaleReturn>,
+    Valid(form): Valid<SignIn>,
+) -> laravel::Result<Redirect> {
     auth.attempt(&form.email, &form.password).await?;
 
+    if let Some(id) = destination.sale {
+        return Ok(Redirect::intended(sales::show, id));
+    }
     Ok(Redirect::intended(welcome::show, ()))
 }
 
