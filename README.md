@@ -2,6 +2,12 @@
 
 This repository contains a Laravel Rust application in `app/` and a deployment path for an Ubuntu staging VPS.
 
+## Flash Sale Engine
+
+- [Product requirements and release gates](docs/PRD.md)
+- [Implementation tasks](docs/TASKS.md)
+- [Storefront design](DESIGN.md)
+
 ## Local development
 
 Install the Laravel CLI and Rust toolchain. Copy `app/.env.example` to `app/.env`. Then run:
@@ -20,6 +26,7 @@ The app uses SQLite at `app/storage/app/database.sqlite`. The generated `/up` ro
 - `.agents/skills/karpathy-guidelines/` adapts [the upstream skill](https://github.com/forrestchang/andrej-karpathy-skills) for this project.
 - `.agents/skills/graphify/` is installed for this repository by `graphify install --project --platform agents`.
 - `.agents/skills/caveman/` contains the [upstream Caveman skill](https://github.com/JuliusBrussee/caveman). Invoke it when concise response style is useful.
+- `.agents/skills/antislop/`, `.agents/skills/antislop-ui/`, and `.agents/skills/antislop-layoutmobile/` contain the [Anti Slop skills](https://github.com/miqdadbadjuber/anti-slop/tree/6437589dbe16b664f2f4e09ec93d66ab3452b3b5) pinned to upstream commit `6437589`. The upstream MIT license is in the core skill directory.
 
 ## Staging VPS
 
