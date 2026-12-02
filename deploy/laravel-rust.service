@@ -2,6 +2,7 @@
 Description=Kilat Engine web application
 After=network-online.target
 Wants=network-online.target
+ConditionFileIsExecutable=@APP_DIR@/current/app
 
 [Service]
 Type=simple

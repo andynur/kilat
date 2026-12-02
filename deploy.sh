@@ -48,7 +48,7 @@ esac
 for tool in cargo rustc rsync ssh; do
 	command -v "$tool" >/dev/null 2>&1 || fail "Required tool '$tool' is missing."
 done
-cargo zigbuild --version >/dev/null 2>&1 || fail 'cargo-zigbuild is missing. Install Zig and cargo-zigbuild first.'
+cargo zigbuild --help >/dev/null 2>&1 || fail 'cargo-zigbuild is missing. Install Zig and cargo-zigbuild first.'
 
 if [[ -f $APP_ROOT/package.json ]]; then
 	command -v npm >/dev/null 2>&1 || fail 'The frontend exists, but npm is missing.'
@@ -61,13 +61,43 @@ SSH_TARGET=$VPS_USER@$VPS_HOST
 RELEASE_NAME=release-$(date -u +%Y%m%d%H%M%S)-$$
 RELEASE_PATH=$APP_DIR/releases/$RELEASE_NAME
 
+# The worker uses the loopback settings. Only the app key and origin reach Vite.
+# shellcheck disable=SC2029
+BROWSER_CONFIG=$(ssh "$SSH_TARGET" bash -s -- "$APP_DIR" <<'REMOTE_CONFIG'
+set -Eeuo pipefail
+awk -F= '
+	$1 == "APP_KEY" && $2 ~ /^base64:/ && $2 !~ /REPLACE_WITH/ { app_key = 1 }
+	$1 == "APP_ENV" && $2 == "staging" { staging = 1 }
+	$1 == "APP_DEBUG" && $2 == "false" { debug_off = 1 }
+	$1 == "APP_URL" && $2 ~ /^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]+$/ { origin = $2 }
+	$1 == "BROADCAST_CONNECTION" && $2 == "reverb" { broadcast = 1 }
+	$1 == "REVERB_APP_ID" && $2 != "" { reverb_id = 1 }
+	$1 == "REVERB_APP_KEY" && $2 ~ /^[A-Za-z0-9_-]+$/ && $2 !~ /REPLACE_WITH/ { key = $2 }
+	$1 == "REVERB_APP_SECRET" && $2 != "" && $2 !~ /REPLACE_WITH/ { secret = 1 }
+	$1 == "REVERB_APP_ALLOWED_ORIGINS" { allowed_origins = $2 }
+	$1 == "REVERB_HOST" && $2 == "127.0.0.1" { loopback = 1 }
+	$1 == "REVERB_PORT" && $2 ~ /^[1-9][0-9]*$/ && $2 >= 1024 && $2 <= 65535 { reverb_port = $2 }
+	$1 == "REVERB_SERVER_PORT" { server_port = $2 }
+	$1 == "REVERB_SCHEME" && $2 == "http" { reverb_http = 1 }
+	END {
+		host = substr(origin, 9)
+		if (!(app_key && staging && debug_off && host != "" && host == allowed_origins \
+		      && broadcast && reverb_id && key != "" && secret && loopback && reverb_port && reverb_port == server_port && reverb_http)) exit 1
+		print key, host, reverb_port
+	}
+' "$1/shared/.env"
+REMOTE_CONFIG
+) || fail "Configure staging and Reverb in $APP_DIR/shared/.env. Check deploy account group membership."
+read -r REVERB_KEY PUBLIC_HOST REVERB_PORT <<< "$BROWSER_CONFIG"
+
 printf 'Building %s for %s...\n' "$APP_ROOT" "$VPS_ARCH"
-cargo zigbuild --manifest-path "$APP_ROOT/Cargo.toml" --target-dir "$APP_ROOT/target" --release --target "$VPS_ARCH"
+cargo zigbuild --locked --manifest-path "$APP_ROOT/Cargo.toml" --target-dir "$APP_ROOT/target" --release --target "$VPS_ARCH" --bin kilat
 
 if [[ -f $APP_ROOT/package.json ]]; then
 	printf 'Building frontend assets...\n'
 	npm ci --prefix "$APP_ROOT"
-	npm run --prefix "$APP_ROOT" build
+	VITE_REVERB_APP_KEY=$REVERB_KEY VITE_REVERB_HOST=$PUBLIC_HOST VITE_REVERB_PORT=443 VITE_REVERB_SCHEME=https \
+		npm run --prefix "$APP_ROOT" build
 fi
 
 BINARY=$APP_ROOT/target/$VPS_ARCH/release/kilat
@@ -75,52 +105,103 @@ BINARY=$APP_ROOT/target/$VPS_ARCH/release/kilat
 [[ -d $APP_ROOT/public ]] || fail 'The public runtime directory is missing.'
 [[ -d $APP_ROOT/resources/views ]] || fail 'The views runtime directory is missing.'
 
-printf 'Checking the VPS and preparing %s...\n' "$RELEASE_PATH"
-ssh "$SSH_TARGET" "test -f '$APP_DIR/shared/.env' && test -d '$APP_DIR/storage' && test -w '$APP_DIR/releases' && mkdir '$RELEASE_PATH'"
-if ! ssh "$SSH_TARGET" "awk -F= '\$1 == \"APP_KEY\" && \$2 ~ /^base64:/ && \$2 !~ /REPLACE_WITH/ { key = 1 } \$1 == \"APP_ENV\" && \$2 == \"staging\" { staging = 1 } \$1 == \"APP_DEBUG\" && \$2 == \"false\" { debug_off = 1 } END { exit !(key && staging && debug_off) }' '$APP_DIR/shared/.env'"; then
-	fail "Set a generated APP_KEY, APP_ENV=staging, and APP_DEBUG=false in $APP_DIR/shared/.env."
+printf 'Preparing %s...\n' "$RELEASE_PATH"
+# The validated paths intentionally expand on the client.
+# shellcheck disable=SC2029
+ssh "$SSH_TARGET" "test -d '$APP_DIR/storage' && test -w '$APP_DIR/releases' && mkdir -m 0755 '$RELEASE_PATH' '$RELEASE_PATH/resources'"
+rsync -az -e ssh --chmod=Fu=rwx,Fgo=rx -- "$BINARY" "$SSH_TARGET:$RELEASE_PATH/app"
+rsync -az --delete --exclude=/hot --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e ssh -- "$APP_ROOT/public/" "$SSH_TARGET:$RELEASE_PATH/public/"
+rsync -az --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e ssh -- "$APP_ROOT/resources/views/" "$SSH_TARGET:$RELEASE_PATH/resources/views/"
+
+# shellcheck disable=SC2029
+ssh "$SSH_TARGET" bash -s -- "$APP_DIR" "$RELEASE_NAME" "$REVERB_KEY" "$PUBLIC_HOST" "$REVERB_PORT" <<'REMOTE_ACTIVATE'
+set -Eeuo pipefail
+app_dir=$1
+release_name=$2
+reverb_key=$3
+public_host=$4
+reverb_port=$5
+release_path=$app_dir/releases/$release_name
+units=(laravel-rust.service laravel-rust-reverb.service laravel-rust-queue.service)
+previous_release=
+previously_active=()
+port=$(awk -F= '$1 == "PORT" { print $2; exit }' "$app_dir/shared/.env")
+port=${port:-8080}
+if [[ ! $port =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+	printf 'The VPS PORT must be between 1 and 65535.\n' >&2
+	exit 1
 fi
 
-PREVIOUS_RELEASE=$(ssh "$SSH_TARGET" "if [ -L '$APP_DIR/current' ]; then readlink -f '$APP_DIR/current'; elif [ -e '$APP_DIR/current' ]; then echo invalid-current >&2; exit 1; fi")
-if [[ -n $PREVIOUS_RELEASE && $PREVIOUS_RELEASE != "$APP_DIR"/releases/release-* ]]; then
-	fail 'The current symlink points outside the managed releases directory.'
-fi
-WEB_WAS_ACTIVE=$(ssh "$SSH_TARGET" 'systemctl is-active laravel-rust.service 2>/dev/null || true')
-QUEUE_WAS_ACTIVE=$(ssh "$SSH_TARGET" 'systemctl is-active laravel-rust-queue.service 2>/dev/null || true')
-
-rsync -az -e ssh -- "$BINARY" "$SSH_TARGET:$RELEASE_PATH/app"
-rsync -az --delete -e ssh -- "$APP_ROOT/public/" "$SSH_TARGET:$RELEASE_PATH/public/"
-rsync -az --delete -e ssh -- "$APP_ROOT/resources/views/" "$SSH_TARGET:$RELEASE_PATH/resources/views/"
-ssh "$SSH_TARGET" "ln -s '$APP_DIR/shared/.env' '$RELEASE_PATH/.env' && ln -s '$APP_DIR/storage' '$RELEASE_PATH/storage'"
-
-printf 'Running migrations for %s...\n' "$RELEASE_NAME"
-ssh "$SSH_TARGET" "cd '$RELEASE_PATH' && ./app migrate --force"
-
-PORT=$(ssh "$SSH_TARGET" "awk 'BEGIN { FS = \"=\" } \\$1 == \"PORT\" { print \\$2; exit }' '$APP_DIR/shared/.env'")
-PORT=${PORT:-8080}
-[[ $PORT =~ ^[0-9]{1,5}$ ]] && (( PORT > 0 && PORT < 65536 )) || fail 'The VPS PORT value must be between 1 and 65535.'
-
-ssh "$SSH_TARGET" "ln -s '$RELEASE_PATH' '$APP_DIR/.current-$RELEASE_NAME' && mv -Tf '$APP_DIR/.current-$RELEASE_NAME' '$APP_DIR/current' && sudo -n /usr/bin/systemctl restart laravel-rust.service && sudo -n /usr/bin/systemctl restart laravel-rust-queue.service"
-
-if ! ssh "$SSH_TARGET" "curl --fail --silent --show-error --max-time 10 --output /dev/null 'http://127.0.0.1:$PORT/up'"; then
-	printf 'Health check failed. Restoring the previous release.\n' >&2
-	if [[ -n $PREVIOUS_RELEASE ]]; then
-		if [[ $WEB_WAS_ACTIVE == active ]]; then
-			ssh "$SSH_TARGET" "ln -s '$PREVIOUS_RELEASE' '$APP_DIR/.rollback-$RELEASE_NAME' && mv -Tf '$APP_DIR/.rollback-$RELEASE_NAME' '$APP_DIR/current' && sudo -n /usr/bin/systemctl restart laravel-rust.service" || true
-		else
-			ssh "$SSH_TARGET" "ln -s '$PREVIOUS_RELEASE' '$APP_DIR/.rollback-$RELEASE_NAME' && mv -Tf '$APP_DIR/.rollback-$RELEASE_NAME' '$APP_DIR/current' && sudo -n /usr/bin/systemctl stop laravel-rust.service" || true
-		fi
-		if [[ $QUEUE_WAS_ACTIVE == active ]]; then
-			ssh "$SSH_TARGET" 'sudo -n /usr/bin/systemctl restart laravel-rust-queue.service' || true
-		else
-			ssh "$SSH_TARGET" 'sudo -n /usr/bin/systemctl stop laravel-rust-queue.service' || true
-		fi
-	else
-		ssh "$SSH_TARGET" "rm -f '$APP_DIR/current' && sudo -n /usr/bin/systemctl stop laravel-rust.service && sudo -n /usr/bin/systemctl stop laravel-rust-queue.service" || true
+if [[ -L $app_dir/current ]]; then
+	previous_release=$(readlink -f "$app_dir/current")
+	if [[ $previous_release != "$app_dir"/releases/release-* || ! -d $previous_release ]]; then
+		printf 'The current symlink must point to a managed release.\n' >&2
+		exit 1
 	fi
-	fail "Health check failed for $RELEASE_NAME. Review the VPS journal."
+elif [[ -e $app_dir/current ]]; then
+	printf 'The current path must be a symlink.\n' >&2
+	exit 1
 fi
+for unit in "${units[@]}"; do
+	previously_active+=("$(systemctl is-active "$unit" 2>/dev/null || true)")
+done
 
+ln -s "$app_dir/shared/.env" "$release_path/.env"
+ln -s "$app_dir/storage" "$release_path/storage"
+printf 'Running migrations for %s...\n' "$release_name"
+(cd "$release_path" && sudo -n -u laravel-rust -- "$release_path/app" migrate --force)
+
+switch_release() {
+	local release=$1 link=$app_dir/.current-$release_name
+	ln -s "$release" "$link" && mv -Tf "$link" "$app_dir/current"
+}
+
+rollback() {
+	local status=$? index
+	trap - ERR
+	printf 'Release activation failed. Restoring the previous release and service state.\n' >&2
+	if [[ -n $previous_release ]]; then
+		switch_release "$previous_release" || { printf 'Could not restore the current symlink.\n' >&2; exit "$status"; }
+	else
+		rm -f -- "$app_dir/current"
+	fi
+	for index in "${!units[@]}"; do
+		if [[ -n $previous_release && ${previously_active[index]} == active ]]; then
+			sudo -n /usr/bin/systemctl restart "${units[index]}" || printf 'Could not restart %s.\n' "${units[index]}" >&2
+		else
+			sudo -n /usr/bin/systemctl stop "${units[index]}" || printf 'Could not stop %s.\n' "${units[index]}" >&2
+		fi
+	done
+	exit "$status"
+}
+
+services_ready() {
+	local reverb_status
+	curl --fail --silent --max-time 2 --output /dev/null "http://127.0.0.1:$port/up" || return 1
+	reverb_status=$(curl --silent --max-time 1 --output /dev/null --write-out '%{http_code}' --http1.1 \
+		-H "Origin: https://$public_host" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+		-H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+		"http://127.0.0.1:$reverb_port/app/$reverb_key?protocol=7" || true)
+	[[ $reverb_status == 101 ]] && systemctl is-active --quiet laravel-rust-queue.service
+}
+
+switch_release "$release_path"
+trap rollback ERR
+for unit in "${units[@]}"; do
+	sudo -n /usr/bin/systemctl restart "$unit"
+done
+for attempt in {1..5}; do
+	if services_ready; then
+		trap - ERR
+		exit 0
+	fi
+	sleep 1
+done
+printf 'Web, Reverb or queue readiness failed.\n' >&2
+false
+REMOTE_ACTIVATE
+
+# shellcheck disable=SC2029
 ssh "$SSH_TARGET" bash -s -- "$APP_DIR" "$RELEASE_NAME" <<'REMOTE_PRUNE'
 set -Eeuo pipefail
 app_dir=$1
@@ -140,4 +221,4 @@ done
 REMOTE_PRUNE
 
 printf 'Deployment succeeded: %s\n' "$RELEASE_NAME"
-printf 'Health check passed: http://127.0.0.1:%s/up\n' "$PORT"
+printf 'Loopback web and Reverb checks passed, and the queue worker is active.\n'
