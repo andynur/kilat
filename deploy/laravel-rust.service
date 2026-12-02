@@ -1,0 +1,34 @@
+[Unit]
+Description=Laravel Rust web application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=laravel-rust
+Group=laravel-rust
+WorkingDirectory=@APP_DIR@/current
+EnvironmentFile=@APP_DIR@/shared/.env
+ExecStart=/bin/sh -c 'export SERVER_HOST="$${HOST:-127.0.0.1}" SERVER_PORT="$${PORT:-8080}"; exec @APP_DIR@/current/app'
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectSystem=strict
+ReadWritePaths=@APP_DIR@/storage
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
