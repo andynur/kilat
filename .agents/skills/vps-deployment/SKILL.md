@@ -7,7 +7,7 @@ description: Deploy this Laravel Rust application to its Ubuntu staging VPS with
 
 ## Architecture
 
-- Build the `app` binary on the local machine for the VPS musl target.
+- Build the `kilat` binary locally for the VPS musl target. The deploy script installs it as `app` in the release directory so existing systemd units can launch it.
 - Upload only the binary, `public/`, and `resources/views/` to a new release directory.
 - Keep `.env` in `/var/www/laravel-rust/shared/` and persistent files in `/var/www/laravel-rust/storage/`.
 - Run migrations before changing the `current` symlink.

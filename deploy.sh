@@ -43,7 +43,7 @@ case $VPS_ARCH in
 	x86_64-unknown-linux-musl|aarch64-unknown-linux-musl) ;;
 	*) fail 'VPS_ARCH must be x86_64-unknown-linux-musl or aarch64-unknown-linux-musl.' ;;
 esac
-[[ -d $APP_ROOT && -f $APP_ROOT/Cargo.toml && -f $APP_ROOT/Cargo.lock ]] || fail 'The Laravel Rust app or Cargo.lock is missing.'
+[[ -d $APP_ROOT && -f $APP_ROOT/Cargo.toml && -f $APP_ROOT/Cargo.lock ]] || fail 'The Kilat Engine app or Cargo.lock is missing.'
 
 for tool in cargo rustc rsync ssh; do
 	command -v "$tool" >/dev/null 2>&1 || fail "Required tool '$tool' is missing."
@@ -70,7 +70,7 @@ if [[ -f $APP_ROOT/package.json ]]; then
 	npm run --prefix "$APP_ROOT" build
 fi
 
-BINARY=$APP_ROOT/target/$VPS_ARCH/release/app
+BINARY=$APP_ROOT/target/$VPS_ARCH/release/kilat
 [[ -x $BINARY ]] || fail "Build did not produce executable $BINARY."
 [[ -d $APP_ROOT/public ]] || fail 'The public runtime directory is missing.'
 [[ -d $APP_ROOT/resources/views ]] || fail 'The views runtime directory is missing.'

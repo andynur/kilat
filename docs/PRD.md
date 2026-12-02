@@ -1,4 +1,4 @@
-# Flash Sale Engine PRD
+# Kilat Engine product requirements
 
 Status: Proposed. Implementation and capacity measurements are pending.
 

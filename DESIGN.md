@@ -1,8 +1,8 @@
-# Flash Sale Engine design
+# Kilat Engine storefront design
 
 ## Direction
 
-An Indonesian flash-sale storefront with white surfaces, a warm paper background, and an orange purchase accent inspired by marketplace campaigns. Use an original Flash Sale Lab wordmark, product photography, and a single-product layout. The page should feel busy only at the moment the round opens. Give the photo room, make the round state immediately legible, and place the claim action beside the stock it affects.
+An Indonesian flash-sale storefront with white surfaces, a warm paper background, and an orange purchase accent inspired by marketplace campaigns. Use an original Kilat wordmark, product photography, and a single-product layout. The page should feel busy only at the moment the round opens. Give the photo room, make the round state immediately legible, and place the claim action beside the stock it affects.
 
 Use Indonesian for storefront copy and the `id-ID` locale for display values. The timer uses server-supplied times and shows the remaining duration. Any displayed opening time includes a timezone. Mark the sale as a simulation in a single line near the claim action.
 

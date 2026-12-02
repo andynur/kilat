@@ -1,5 +1,5 @@
 [Unit]
-Description=Laravel Rust web application
+Description=Kilat Engine web application
 After=network-online.target
 Wants=network-online.target
 

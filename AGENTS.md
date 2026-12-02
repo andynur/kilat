@@ -74,7 +74,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - Define observable success conditions and verify them.
 - Use the `karpathy-guidelines`, `graphify`, and `caveman` skills when they fit the task. Skills do not override these project rules or the user's language preference.
 
-## Flash Sale Engine UI
+## Kilat Engine storefront
 
 - Read [DESIGN.md](DESIGN.md) for storefront direction and the [PRD](docs/PRD.md) for product behavior.
 - For storefront design, implementation, or review, load the [Anti Slop core](.agents/skills/antislop/SKILL.md), [UI skill](.agents/skills/antislop-ui/SKILL.md), and [mobile layout skill](.agents/skills/antislop-layoutmobile/SKILL.md).

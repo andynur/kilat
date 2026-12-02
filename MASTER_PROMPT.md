@@ -1,4 +1,4 @@
-# Laravel Rust Project Bootstrap and Deployment
+# Kilat Engine Bootstrap and Deployment
 
 ## Language and writing rules
 

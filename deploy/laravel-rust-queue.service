@@ -1,5 +1,5 @@
 [Unit]
-Description=Laravel Rust queue worker
+Description=Kilat Engine queue worker
 After=network-online.target laravel-rust.service
 Wants=network-online.target
 

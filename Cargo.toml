@@ -1,8 +1,10 @@
 [package]
-name = "app"
+name = "kilat"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
+description = "An experimental flash-sale engine built with Laravel for Rust."
+license = "MIT"
 publish = false
 
 # Keep `app` as the library name when renaming the package.
