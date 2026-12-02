@@ -1,3 +1,4 @@
+use laravel::config::app::Environment;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
@@ -23,7 +24,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_errors(|errors, _| {
             errors.respond(claims::respond);
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            if config.app.env == Environment::Staging {
+                middleware.trust_proxies(["127.0.0.1"]);
+            }
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);

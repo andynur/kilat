@@ -1,9 +1,11 @@
-use laravel::config::app::Environment;
+use laravel::config::{Section, app::Environment};
 use laravel::console::{Console, command};
+use laravel::hash;
 use laravel::model::create;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{config, db};
 
+use crate::config::portfolio::{DEMO_EMAIL, Portfolio};
 use crate::models::{SaleRound, User};
 
 const ROUND_STOCK: i64 = 100;
@@ -56,6 +58,49 @@ async fn list_rounds(console: &mut Console) -> laravel::Result<()> {
         }),
     );
     Ok(())
+}
+
+/// Ensure the public staging account exists and create a fresh portfolio round.
+#[command("sales:portfolio:provision")]
+async fn provision_portfolio(portfolio: Section<Portfolio>, console: &mut Console) -> laravel::Result<u8> {
+    if !allow_fixtures(console) {
+        return Ok(1);
+    }
+
+    let Some(password) = portfolio.demo_password.as_deref() else {
+        console.error("Set KILAT_PORTFOLIO_DEMO_PASSWORD to a password intended for public use.");
+        return Ok(1);
+    };
+    if password.trim().is_empty() || password.len() > hash::MAX_PASSWORD_BYTES {
+        console.error("The public demo password must be nonblank and at most 72 bytes.");
+        return Ok(1);
+    }
+
+    let user = User::first_or_create(
+        User::email.eq(DEMO_EMAIL),
+        create!(User {
+            name: "Kilat Portfolio Demo",
+            password,
+            ..
+        }),
+    )
+    .await?;
+    if !hash::check(password, &user.password).await {
+        console.error("The configured password does not match the existing portfolio account.");
+        return Ok(1);
+    }
+
+    let opens_at = laravel::now().timestamp();
+    let closes_at = opens_at.checked_add((30 * 24).hours())?;
+    let round = create!(SaleRound {
+        initial_stock: ROUND_STOCK,
+        remaining_stock: ROUND_STOCK,
+        opens_at,
+        closes_at,
+    })
+    .await?;
+    console.line(round.id.to_string());
+    Ok(0)
 }
 
 /// Provision accounts demo-1@example.test onward in staging or testing.

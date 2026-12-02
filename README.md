@@ -35,7 +35,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:8080](http://localhost:8080) for the starter page or [http://localhost:8080/up](http://localhost:8080/up) for the health check. The dev command starts the web server, queue worker, and Vite. SQLite data lives at `storage/app/database.sqlite`. If you change the local bind address or port, update `APP_URL` and keep `HOST` and `PORT` in sync with `SERVER_HOST` and `SERVER_PORT`.
+Open [http://localhost:8080](http://localhost:8080) for the portfolio landing page or [http://localhost:8080/up](http://localhost:8080/up) for the health check. The dev command starts the web server, queue worker, and Vite. SQLite data lives at `storage/app/database.sqlite`. If you change the local bind address or port, update `APP_URL` and keep `HOST` and `PORT` in sync with `SERVER_HOST` and `SERVER_PORT`.
 
 ## Contributing
 
@@ -66,7 +66,7 @@ npm run build
 
 The deployment uses a local musl build, SSH, and `rsync`. It installs the `kilat` binary as `app` in each release directory alongside the built assets and views. The server stores `.env` in `/var/www/laravel-rust/shared/` and SQLite data in `/var/www/laravel-rust/storage/`. The `current` symlink changes only after migrations succeed. A failed health check restores the previous release and service state.
 
-The web process, single queue worker, and staging Reverb server run as the `laravel-rust` user in separate systemd services. Caddy terminates HTTPS, proxies web requests to the loopback web port, and routes `/app/*` WebSocket upgrades to the loopback Reverb port. The defaults are 8080 and 8081. The queue worker posts signed broadcasts directly to Reverb over loopback. The SQLite file uses the framework's default connection pool and journal settings.
+The web process, single queue worker, and staging Reverb server run as the `laravel-rust` user in separate systemd services. Caddy terminates HTTPS, proxies web requests to the loopback web port, and routes `/app/*` WebSocket upgrades to the loopback Reverb port. The defaults are 8080 and 8081. The staging web app trusts forwarding headers from `127.0.0.1` so its redirects use the public HTTPS scheme. The queue worker posts signed broadcasts directly to Reverb over loopback. The SQLite file uses the framework's default connection pool and journal settings.
 
 <details>
 <summary><strong>Set up and deploy to an Ubuntu VPS</strong></summary>
@@ -125,6 +125,17 @@ Then run:
 ```
 
 The script runs `cargo zigbuild --locked --release`, builds the frontend with `npm ci` and `npm run build`, creates a unique release, normalizes the uploaded asset and view permissions, links shared state, and runs migrations as `laravel-rust`. It switches `current`, restarts the three services, and checks web health, the frontend assets referenced by the home and sign-in pages, and the WebSocket handshake on loopback. It also verifies that the queue worker is active. Activation failures restore the previous release and service state before pruning.
+
+### Public portfolio demo
+
+To enable the demo on staging, set `KILAT_PORTFOLIO_DEMO_PASSWORD` in `shared/.env` to a dedicated password intended for public display. Run `sales:portfolio:provision` from the active release on the VPS as the application user:
+
+```sh
+cd /var/www/laravel-rust/current
+sudo -u laravel-rust ./app sales:portfolio:provision
+```
+
+Set `KILAT_PORTFOLIO_ROUND_ID` to the printed round ID and restart `laravel-rust.service`. The landing page displays the shared portfolio credentials and links to that round. The command provisions the account once and creates a fresh 30-day round on every run. To offer a fresh claim when the shared account has already claimed or the round expires, run the command again and update the configured round ID. The 60-second benchmark fixtures use separate rounds and accounts.
 
 Install these tools on the local build machine before deployment:
 
