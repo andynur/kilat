@@ -5,30 +5,41 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+        'Segoe UI', system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+:root {
+    --kilat-brand: #f34627;
 }
 
 .kilat {
-    --paper: #faf7f3;
+    --canvas: #f4f4f4;
     --surface: #fff;
-    --ink: #211915;
-    --muted: #62564e;
-    --signal: #f4511e;
-    --action: #bf360c;
-    --tint: #fff0e8;
-    --divider: #e9ded6;
+    --ink: #222;
+    --muted: #595959;
+    --action: #d02f17;
+    --action-hover: #a82512;
+    --action-active: #8f1d0e;
+    --tint: #fff0ec;
+    --divider: #e5e5e5;
+    --field-border: #858585;
+    --success: #17623c;
+    --success-surface: #edf7f0;
+    --radius-control: 4px;
+    --radius-panel: 6px;
+    --content-width: 1200px;
+    --gutter: clamp(16px, 3vw, 24px);
     min-height: 100svh;
-    background: var(--paper);
+    background: var(--canvas);
     color: var(--ink);
-    font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .kilat-header {
     padding-top: env(safe-area-inset-top);
-    border-bottom: 1px solid var(--divider);
-    background: var(--surface);
+    border-bottom: 2px solid var(--kilat-brand);
+    background: var(--action);
+    color: var(--surface);
 }
 
 .kilat-header > div {
@@ -36,25 +47,48 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    max-width: 1168px;
-    min-height: 72px;
+    max-width: calc(var(--content-width) + 2 * var(--gutter));
+    min-height: 64px;
     margin-inline: auto;
-    padding: 8px 24px;
+    padding: 8px var(--gutter);
 }
 
 .kilat-wordmark {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
-    gap: 3px;
-    font-size: 1.5rem;
+    gap: 5px;
+    font-size: clamp(1.375rem, 3vw, 1.625rem);
     font-weight: 800;
     font-style: italic;
-    letter-spacing: -0.075em;
+    letter-spacing: -0.055em;
 }
 
 .kilat-wordmark span {
-    color: var(--action);
+    font-size: 0.82em;
+    font-style: normal;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+}
+
+.kilat-session-action {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding-inline: 14px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-control);
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 650;
+}
+
+.kilat-session-action:not(:disabled):hover {
+    background: var(--action-hover);
+}
+
+.kilat-session-action:disabled {
+    opacity: 0.8;
 }
 
 .kilat :is(a, button):not([aria-disabled='true'], :disabled) {
@@ -66,7 +100,11 @@
     outline-offset: 3px;
 }
 
-.kilat :is(.kilat-wordmark, .kilat-back, header form button, header a:not(.kilat-wordmark)):hover {
+.kilat :is(.kilat-header, .landing-hero) :is(a, button):focus-visible {
+    outline-color: var(--surface);
+}
+
+.kilat :is(.kilat-wordmark, .kilat-back):hover {
     text-decoration: underline;
     text-underline-offset: 0.2em;
 }
@@ -81,23 +119,18 @@
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-areas: 'photo intro' 'photo stock' 'photo feedback' 'photo actions' 'photo .';
     grid-template-rows: auto auto auto auto 1fr;
-    column-gap: clamp(24px, 4vw, 56px);
-    max-width: 1120px;
-    margin: 48px auto 0;
-    padding: 32px;
+    column-gap: clamp(20px, 3vw, 40px);
+    width: calc(100% - 2 * var(--gutter));
+    max-width: var(--content-width);
+    margin: 24px auto 0;
+    padding: clamp(20px, 3vw, 32px);
     border: 1px solid var(--divider);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     background: var(--surface);
 }
 
 .kilat-sale {
     padding-bottom: 48px;
-}
-
-@media (min-width: 768px) and (max-width: 1167px) {
-    .sale-panel {
-        margin-inline: 24px;
-    }
 }
 
 .sale-intro {
@@ -106,6 +139,9 @@
 }
 
 .sale-edition {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
     margin-bottom: 8px;
     color: var(--action);
     font-size: 0.875rem;
@@ -114,14 +150,15 @@
 }
 
 .sale-edition span {
-    margin-inline: 4px;
+    color: var(--muted);
+    font-weight: 500;
 }
 
 .kilat h1 {
     font-size: clamp(1.5rem, 4vw, 2.25rem);
-    font-weight: 800;
+    font-weight: 750;
     line-height: 1.15;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.025em;
 }
 
 .sale-variant {
@@ -135,14 +172,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 88px;
-    margin-top: 24px;
+    min-height: 76px;
+    margin-top: 16px;
     padding: 12px 16px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--tint);
 }
 
 .sale-countdown-label {
+    color: var(--action);
     font-weight: 750;
 }
 
@@ -153,28 +191,30 @@
 
 .sale-clock {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
 
 .sale-clock div {
     display: grid;
-    min-width: 2.5rem;
-    padding: 2px 4px;
-    border-radius: 4px;
-    background: var(--surface);
+    gap: 2px;
+    min-width: 2.25rem;
 }
 
 .sale-clock span {
-    font-size: 1.375rem;
-    font-weight: 800;
-    line-height: 1.35;
+    padding: 2px 5px;
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 1.25rem;
+    font-weight: 750;
+    line-height: 1.2;
 }
 
 .sale-clock small {
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: 0.75rem;
 }
 
 .sale-photo {
@@ -183,8 +223,8 @@
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
-    border-radius: 12px;
-    background: #e6c4a9;
+    border-radius: var(--radius-panel);
+    background: var(--tint);
     object-fit: cover;
 }
 
@@ -225,7 +265,7 @@
 .sale-stock-track div {
     height: 100%;
     border-radius: inherit;
-    background: var(--signal);
+    background: var(--kilat-brand);
     transition: width 160ms ease-out;
 }
 
@@ -246,7 +286,7 @@
     height: 7px;
     margin: 0 7px 1px 0;
     border-radius: 50%;
-    background: var(--signal);
+    background: var(--success);
     content: '';
 }
 
@@ -257,14 +297,14 @@
 .sale-result {
     margin-top: 12px;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--tint);
     overflow-wrap: anywhere;
 }
 
 .sale-result.is-confirmed {
-    background: var(--paper);
-    border: 1px solid var(--divider);
+    background: var(--success-surface);
+    color: var(--success);
 }
 
 .sale-result p {
@@ -285,7 +325,7 @@
     min-height: 48px;
     place-items: center;
     padding: 8px 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--action);
     color: var(--surface);
     font-weight: 750;
@@ -294,16 +334,16 @@
 }
 
 .kilat-primary:not([aria-disabled='true'], :disabled):hover {
-    background: #a62d0a;
+    background: var(--action-hover);
 }
 
 .kilat-primary:not([aria-disabled='true'], :disabled):active {
-    background: #8d2709;
+    background: var(--action-active);
 }
 
 .kilat-primary[aria-disabled='true'],
 .kilat-primary:disabled {
-    background: var(--tint);
+    background: var(--canvas);
     color: var(--muted);
 }
 
@@ -329,7 +369,7 @@
     margin-top: 12px;
     padding: 32px;
     border: 1px solid var(--divider);
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     background: var(--surface);
 }
 
@@ -356,8 +396,8 @@
     width: 100%;
     min-height: 48px;
     padding: 8px 12px;
-    border: 1px solid var(--muted);
-    border-radius: 8px;
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-control);
     background: var(--surface);
 }
 
@@ -381,75 +421,92 @@
 
 .landing-shell,
 .landing-footer {
-    max-width: 1168px;
+    width: calc(100% - 2 * var(--gutter));
+    max-width: var(--content-width);
     margin-inline: auto;
-    padding-inline: clamp(16px, 3vw, 28px);
+}
+
+.landing-shell {
+    display: grid;
+    gap: clamp(12px, 2vw, 24px);
+    margin-block: clamp(12px, 2.5vw, 28px) 24px;
 }
 
 .landing-hero {
     display: grid;
-    align-items: center;
-    gap: clamp(24px, 5vw, 64px);
-    padding-block: clamp(32px, 7vw, 92px) clamp(32px, 5vw, 64px);
+    border-radius: var(--radius-panel);
+    background: var(--action);
+    color: var(--surface);
+}
+
+.landing-campaign {
+    align-self: center;
+    min-width: 0;
+    padding: clamp(20px, 4vw, 56px);
 }
 
 .landing-label {
-    margin-bottom: 12px;
-    color: var(--action);
+    margin-bottom: 8px;
     font-size: 0.8125rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
 .landing-hero h1 {
-    font-size: clamp(2.4rem, 6.65vw, 5.75rem);
-    line-height: 0.99;
-    letter-spacing: -0.065em;
+    font-size: clamp(1.875rem, 4.1vw, 3.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
 }
 
-.landing-hero h1 em {
-    color: var(--action);
-    font-family: Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.085em;
+.landing-hero h1 span {
+    display: block;
 }
 
 .landing-intro {
     max-width: 48ch;
-    margin-top: 20px;
-    color: var(--muted);
-    font-size: clamp(1rem, 1.6vw, 1.125rem);
-    line-height: 1.7;
+    margin-top: 14px;
+    line-height: 1.6;
 }
 
 .landing-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
+    gap: 8px 16px;
     margin-top: 20px;
 }
 
 .landing-actions .kilat-primary {
     padding-inline: 20px;
+    background: var(--surface);
+    color: var(--action);
+}
+
+.landing-actions .kilat-primary:hover {
+    background: var(--tint);
 }
 
 .landing-actions .kilat-back {
+    color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.22em;
 }
 
 .landing-product {
+    align-self: center;
     min-width: 0;
+    margin: 0 clamp(12px, 2vw, 24px) clamp(12px, 2vw, 24px);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
 }
 
 .landing-product img {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
-    border-radius: 12px;
-    background: #e6c4a9;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    background: var(--tint);
     object-fit: cover;
 }
 
@@ -458,7 +515,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 4px 16px;
-    margin-top: 8px;
+    padding: 8px 12px;
     color: var(--muted);
     font-size: 0.875rem;
 }
@@ -470,23 +527,24 @@
 .landing-demo,
 .landing-details {
     display: grid;
-    gap: clamp(20px, 4vw, 56px);
+    gap: clamp(16px, 3.5vw, 40px);
     align-items: start;
+    padding: clamp(16px, 3vw, 32px);
+    border: 1px solid var(--divider);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
 }
 
 .landing-demo {
-    padding: clamp(20px, 4vw, 48px);
     scroll-margin-top: 16px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-    background: var(--tint);
+    border-top: 3px solid var(--kilat-brand);
 }
 
 .landing-shell h2 {
-    font-size: clamp(1.5rem, 4.1vw, 2.75rem);
-    font-weight: 800;
-    line-height: 1.08;
-    letter-spacing: -0.045em;
+    font-size: clamp(1.25rem, 3vw, 1.875rem);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
 }
 
 .landing-demo p,
@@ -501,10 +559,9 @@
     display: grid;
     min-width: 0;
     gap: 16px;
-    padding: clamp(16px, 3vw, 24px);
-    border: 1px solid var(--divider);
-    border-radius: 8px;
-    background: var(--surface);
+    padding: clamp(12px, 2vw, 20px);
+    border-radius: var(--radius-control);
+    background: var(--tint);
 }
 
 .landing-account dl {
@@ -529,14 +586,10 @@
     font-weight: 650;
 }
 
-.landing-details {
-    padding-block: clamp(36px, 6vw, 80px);
-}
-
 .landing-details dl > div {
     display: grid;
     gap: 4px 20px;
-    padding-block: 14px;
+    padding-block: 12px;
     border-top: 1px solid var(--divider);
 }
 
@@ -558,7 +611,13 @@
 
 @media (min-width: 620px) {
     .landing-hero {
-        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        background: linear-gradient(90deg, var(--action) 54%, var(--kilat-brand));
+    }
+
+    .landing-product {
+        margin-block: clamp(12px, 2vw, 24px);
+        margin-inline-start: 0;
     }
 
     .landing-details dl > div {
@@ -579,8 +638,8 @@
 
 @media (max-width: 767px) {
     .kilat-header > div {
-        min-height: 60px;
-        padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+        min-height: 58px;
+        padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
     }
 
     .kilat-sale {
@@ -591,13 +650,14 @@
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: 'intro' 'photo' 'stock' 'feedback' 'actions';
         grid-template-rows: auto auto auto auto 1fr;
+        width: 100%;
         max-width: 580px;
-        min-height: calc(100svh - 61px - env(safe-area-inset-top));
+        min-height: calc(100svh - 60px - env(safe-area-inset-top));
         margin: 0 auto;
         padding: 20px 16px 0;
         border: 0;
         border-radius: 0;
-        background: var(--paper);
+        background: var(--surface);
     }
 
     .sale-countdown {

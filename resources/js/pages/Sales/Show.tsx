@@ -132,7 +132,7 @@ function Sale(props: Props) {
             <main className="sale-panel">
                 <div className="sale-intro">
                     <p className="sale-edition">
-                        Flash Sale <span>·</span> Sesi {roundId}
+                        Flash Sale <span>· Sesi {roundId}</span>
                     </p>
                     <h1>Speaker Rona Mini</h1>
                     <p className="sale-variant">Speaker portabel · Terakota</p>

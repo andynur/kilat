@@ -29,12 +29,10 @@ export default function Landing({ laravelVersion, signedIn, demo }: Props) {
 
             <main className="landing-shell">
                 <section className="landing-hero" aria-labelledby="landing-title">
-                    <div>
+                    <div className="landing-campaign">
                         <p className="landing-label">Proyek portofolio</p>
                         <h1 id="landing-title">
-                            Flash sale,
-                            <br />
-                            stok <em>real-time.</em>
+                            Flash sale, <span>stok real-time.</span>
                         </h1>
                         <p className="landing-intro">
                             Kilat Engine memperagakan apa yang terjadi saat banyak peserta berebut stok yang sama. Coba
