@@ -22,7 +22,11 @@ pub async fn show(Params(round_id): Params<i64>, auth: Auth<User>) -> laravel::R
         "Sales/Show",
         props! {
             roundId => round.id.to_string(),
+            opensAt => round.opens_at,
+            closesAt => round.closes_at,
+            serverTime => laravel::now().timestamp(),
             remainingStock => round.remaining_stock,
+            stockVersion => round.stock_version,
             signedIn => viewer.is_some(),
             claimId => claim_id,
         },

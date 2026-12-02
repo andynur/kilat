@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{CacheHeaders, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::{claims, sales, sessions, welcome};
+use crate::http::handlers::{claims, sales, sessions, snapshots, welcome};
 
 pub fn routes(route: &mut Router) {
     route
@@ -21,6 +21,9 @@ pub fn routes(route: &mut Router) {
     route
         .get("/sales/{sale}", sales::show)
         .middleware(CacheHeaders::new().private().no_store());
+    route
+        .get("/sales/{sale}/snapshot", snapshots::show)
+        .middleware(CacheHeaders::new().no_store());
     route
         .post("/sales/{sale}/claims", claims::store)
         .middleware(Authenticate)

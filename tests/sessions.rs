@@ -181,7 +181,8 @@ async fn claim_writes_require_csrf_and_authentication_and_are_throttled_per_acco
             .with_cookies_from(&first_session)
             .json(json!({}))
             .await
-            .assert_status(501);
+            .assert_status(409)
+            .assert_json_path("reason", "scheduled");
     }
     app.post(&url)
         .with_cookies_from(&first_session)
@@ -192,7 +193,8 @@ async fn claim_writes_require_csrf_and_authentication_and_are_throttled_per_acco
         .with_cookies_from(&second_session)
         .json(json!({}))
         .await
-        .assert_status(501);
+        .assert_status(409)
+        .assert_json_path("reason", "scheduled");
 
     assert_eq!(Claim::query().count().await?, 0);
     assert_eq!(
