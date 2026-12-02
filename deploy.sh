@@ -146,6 +146,10 @@ for unit in "${units[@]}"; do
 	previously_active+=("$(systemctl is-active "$unit" 2>/dev/null || true)")
 done
 
+# Normalize the uploaded tree on the VPS, including existing destination directories.
+find "$release_path/public" "$release_path/resources/views" -type d -exec chmod 0755 {} +
+find "$release_path/public" "$release_path/resources/views" -type f -exec chmod 0644 {} +
+
 ln -s "$app_dir/shared/.env" "$release_path/.env"
 ln -s "$app_dir/storage" "$release_path/storage"
 printf 'Running migrations for %s...\n' "$release_name"
@@ -175,9 +179,32 @@ rollback() {
 	exit "$status"
 }
 
+frontend_ready() {
+	local url="http://127.0.0.1:$port" route html assets asset status
+	local headers=(-H "Host: $public_host" -H 'X-Forwarded-Proto: https')
+	for route in / /login; do
+		html=$(curl --fail --silent --show-error --max-time 2 "${headers[@]}" "$url$route") || return 1
+		if ! grep -qE 'src="/build/assets/[[:alnum:]_.-]+\.js"' <<< "$html" ||
+			! grep -qE 'href="/build/assets/[[:alnum:]_.-]+\.css"' <<< "$html"; then
+			printf 'Frontend bundles missing from %s.\n' "$route" >&2
+			return 1
+		fi
+		assets=$(grep -oE '/build/assets/[[:alnum:]_.-]+\.(js|css)' <<< "$html" | sort -u)
+		while IFS= read -r asset; do
+			status=$(curl --silent --show-error --max-time 2 "${headers[@]}" --output /dev/null \
+				--write-out '%{http_code}' "$url$asset") || return 1
+			if [[ $status != 200 ]]; then
+				printf 'Frontend asset %s returned HTTP %s.\n' "$asset" "$status" >&2
+				return 1
+			fi
+		done <<< "$assets"
+	done
+}
+
 services_ready() {
 	local reverb_status
 	curl --fail --silent --max-time 2 --output /dev/null "http://127.0.0.1:$port/up" || return 1
+	frontend_ready || return 1
 	reverb_status=$(curl --silent --max-time 1 --output /dev/null --write-out '%{http_code}' --http1.1 \
 		-H "Origin: https://$public_host" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
 		-H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
@@ -197,7 +224,7 @@ for attempt in {1..5}; do
 	fi
 	sleep 1
 done
-printf 'Web, Reverb or queue readiness failed.\n' >&2
+printf 'Web, frontend assets, Reverb or queue readiness failed.\n' >&2
 false
 REMOTE_ACTIVATE
 
@@ -221,4 +248,4 @@ done
 REMOTE_PRUNE
 
 printf 'Deployment succeeded: %s\n' "$RELEASE_NAME"
-printf 'Loopback web and Reverb checks passed, and the queue worker is active.\n'
+printf 'Loopback web, frontend assets and Reverb checks passed, and the queue worker is active.\n'

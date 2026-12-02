@@ -124,7 +124,7 @@ Then run:
 ./deploy.sh
 ```
 
-The script runs `cargo zigbuild --locked --release`, builds the frontend with `npm ci` and `npm run build`, creates a unique release, links shared state, and runs migrations as `laravel-rust`. It switches `current`, restarts the three services, checks the web health endpoint and WebSocket handshake on loopback, and verifies that the queue worker is active. Activation failures restore the previous release and service state before pruning.
+The script runs `cargo zigbuild --locked --release`, builds the frontend with `npm ci` and `npm run build`, creates a unique release, normalizes the uploaded asset and view permissions, links shared state, and runs migrations as `laravel-rust`. It switches `current`, restarts the three services, and checks web health, the frontend assets referenced by the home and sign-in pages, and the WebSocket handshake on loopback. It also verifies that the queue worker is active. Activation failures restore the previous release and service state before pruning.
 
 Install these tools on the local build machine before deployment:
 
