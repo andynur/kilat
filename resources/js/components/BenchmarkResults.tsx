@@ -177,10 +177,37 @@ export default function BenchmarkResults() {
                     stok melalui snapshot dan menerima pembaruan langsung berikutnya.
                 </p>
                 <p>
-                    Benchmark memakai Reverb bawaan Laravel Rust. Demo publik memakai Reverb Laravel PHP dengan batas
-                    500 koneksi dan akun demo bersama.
+                    Uji hingga 1.000 koneksi memakai Reverb bawaan Laravel Rust. Demo publik memakai Reverb Laravel PHP
+                    dengan batas 500 koneksi dan akun demo bersama.
                 </p>
             </details>
+
+            <section className="benchmark-workload" aria-labelledby="php-reverb-title">
+                <div className="benchmark-toolbar">
+                    <h3 id="php-reverb-title">Uji lanjutan Reverb PHP</h3>
+                </div>
+                <p className="benchmark-caption">
+                    Versi 1.14.0, sama dengan demo publik. Setiap tier diuji selama 5 menit di lingkungan terpisah.
+                </p>
+                <dl className="benchmark-times">
+                    <div>
+                        <dt>100 koneksi</dt>
+                        <dd>1.000/1.000 pesan</dd>
+                        <dd>p95 244–270 ms</dd>
+                    </div>
+                    <div>
+                        <dt>500 koneksi</dt>
+                        <dd>5.000/5.000 pesan</dd>
+                        <dd>p95 501–527 ms</dd>
+                    </div>
+                </dl>
+                <p className="benchmark-caption">Kedua tier mencatat 0 koneksi putus dan 0 error protokol.</p>
+                <p className="benchmark-caption">
+                    Saat 500 koneksi menerima pembaruan dari 200 klaim, 100 klaim berhasil dan 100 mendapat respons stok
+                    habis. Seluruh 50.000 pembaruan diterima. P95 respons HTTP 2,58 detik dan p95 commit ke klien
+                    2,87–3,28 detik.
+                </p>
+            </section>
         </section>
     );
 }
