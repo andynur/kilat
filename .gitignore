@@ -24,3 +24,5 @@
 /.env.deploy
 /.env.deploy.*
 /graphify-out/
+/deploy/reverb/vendor/
+/deploy/reverb/bootstrap/cache/

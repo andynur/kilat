@@ -132,7 +132,12 @@ export default function Landing({ laravelVersion, signedIn, demo }: Props) {
                     </dl>
                 </section>
             </main>
-            <footer className="landing-footer">Kilat Engine · Simulasi flash sale tanpa transaksi pembayaran</footer>
+            <footer className="landing-footer">
+                <span>Kilat Engine · Simulasi flash sale tanpa transaksi pembayaran</span>
+                <a className="kilat-back" href="/case-study.html" hrefLang="en">
+                    Baca studi kasus
+                </a>
+            </footer>
         </div>
     );
 }

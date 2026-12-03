@@ -11,7 +11,8 @@ Close each task when its acceptance evidence is recorded.
 - [x] **FS-06 — Staging deployment and recovery.** After FS-05, extend the existing deploy path with a Reverb service, Caddy WSS routing, and operational instructions. Verify HTTPS/WSS, app health, authenticated claims, worker delivery, unprivileged services, and runtime limits. Rehearse service restart, release rollback, and SQLite backup/restore with disposable staging data.
 - [x] **FS-07 — Capacity benchmark.** After FS-06, build a reproducible external load harness for Pusher subscriptions and claim bursts. Exercise all workloads in the PRD. Record stock reconciliation, latency, errors, disconnects, delivery fraction, and VPS resource usage. Record the active SQLite journal settings and report any tuned run separately.
   The [capacity report](FS-07.md) records the local baseline and external VPS results, including 1,000 WSS clients, the 200-account burst, and independent recovery in Chrome.
-- [ ] **FS-08 — Public portfolio release.** After FS-07, verify the production-supported realtime transport, document demo access and operating limits, review dependency advisories, and publish a case study with measured staging results. Record security, recovery, and public smoke evidence before calling the release production-ready.
+- [x] **FS-08 — Public portfolio release.** After FS-07, verify the production-supported realtime transport, document demo access and operating limits, review dependency advisories, and publish a case study with measured staging results. Record security, recovery, and public smoke evidence before calling the release production-ready.
+  The [release record](FS-08.md) covers the Reverb sidecar, public demo limits, audits and smoke tests.
 
 ## File layout
 
