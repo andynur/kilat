@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 
 import product from '../../images/rona-mini.webp';
+import BenchmarkResults from '../components/BenchmarkResults';
 import KilatHeader from '../components/KilatHeader';
 import SessionAction from '../components/SessionAction';
 
@@ -102,6 +103,8 @@ export default function Landing({ laravelVersion, signedIn, demo }: Props) {
                     </section>
                 )}
 
+                <BenchmarkResults />
+
                 <section className="landing-details" aria-labelledby="implementation-title">
                     <div>
                         <h2 id="implementation-title">Di balik satu klaim</h2>
@@ -134,8 +137,8 @@ export default function Landing({ laravelVersion, signedIn, demo }: Props) {
             </main>
             <footer className="landing-footer">
                 <span>Kilat Engine · Simulasi flash sale tanpa transaksi pembayaran</span>
-                <a className="kilat-back" href="/case-study.html" hrefLang="en">
-                    Baca studi kasus
+                <a className="kilat-back" href="#studi-kasus">
+                    Lihat hasil uji
                 </a>
             </footer>
         </div>
