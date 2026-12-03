@@ -6,8 +6,12 @@ SERVICE_USER=laravel-rust
 SERVICE_GROUP=laravel-rust
 DEPLOY_USER=${DEPLOY_USER:-${SUDO_USER:-}}
 DOMAIN=${DOMAIN:-}
+WEB_PORT=${WEB_PORT:-8080}
+REVERB_PORT=${REVERB_PORT:-8081}
+CADDY_MODE=${CADDY_MODE:-standalone}
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 STAMP=$(date -u +%Y%m%d%H%M%S)
+UNITS=(laravel-rust.service laravel-rust-reverb.service laravel-rust-queue.service)
 
 fail() {
 	printf 'Error: %s\n' "$*" >&2
@@ -18,6 +22,25 @@ fail() {
 [[ -n $DEPLOY_USER ]] || fail 'Set DEPLOY_USER or run through sudo from the SSH deploy account.'
 [[ $DEPLOY_USER =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || fail 'DEPLOY_USER has an unsupported format.'
 [[ $DOMAIN =~ ^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$ && $DOMAIN == *.* ]] || fail 'Set DOMAIN to a DNS name such as app.example.com.'
+for port in "$WEB_PORT" "$REVERB_PORT"; do
+	if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || (( port < 1024 || port > 65535 )); then
+		fail 'Use loopback ports between 1024 and 65535.'
+	fi
+done
+[[ $WEB_PORT != "$REVERB_PORT" ]] || fail 'Web and Reverb must listen on different ports.'
+case $CADDY_MODE in
+	standalone) CADDY_SITE=/etc/caddy/Caddyfile ;;
+	import)
+		[[ -d /etc/caddy/sites-enabled ]] || fail 'Create the existing Caddy sites-enabled directory first.'
+		grep -Eq '^[[:space:]]*import[[:space:]]+/etc/caddy/sites-enabled/\*\.caddy([[:space:]]+#.*)?[[:space:]]*$' /etc/caddy/Caddyfile ||
+			fail 'The existing Caddyfile must import /etc/caddy/sites-enabled/*.caddy.'
+		CADDY_SITE=/etc/caddy/sites-enabled/kilat-engine.caddy
+		if [[ -L $CADDY_SITE ]] || { [[ -e $CADDY_SITE ]] && ! grep -Fxq '# Managed by Kilat Engine setup' "$CADDY_SITE"; }; then
+			fail "Caddy site already exists and is not managed by Kilat Engine: $CADDY_SITE."
+		fi
+		;;
+	*) fail 'CADDY_MODE must be standalone or import.' ;;
+esac
 [[ $APP_DIR =~ ^/[A-Za-z0-9._/-]+$ && $APP_DIR != / ]] || fail 'APP_DIR must be a simple absolute path.'
 case "/$APP_DIR/" in */../*) fail 'APP_DIR must not contain parent path segments.' ;; esac
 
@@ -54,9 +77,18 @@ if ! command -v caddy >/dev/null 2>&1; then
 	apt-get update
 	DEBIAN_FRONTEND=noninteractive apt-get install --yes caddy
 fi
+missing_tools=()
+for tool in curl rsync sqlite3; do
+	command -v "$tool" >/dev/null 2>&1 || missing_tools+=("$tool")
+done
+if (( ${#missing_tools[@]} > 0 )); then
+	apt-get update
+	DEBIAN_FRONTEND=noninteractive apt-get install --yes "${missing_tools[@]}"
+fi
 
 getent group "$SERVICE_GROUP" >/dev/null || groupadd --system "$SERVICE_GROUP"
 id "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --gid "$SERVICE_GROUP" --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$SERVICE_USER"
+usermod -a -G "$SERVICE_GROUP" "$DEPLOY_USER"
 
 if [[ ! -d /var/www ]]; then
 	install -d -o root -g root -m 0755 /var/www
@@ -94,14 +126,20 @@ chmod 0750 "$APP_DIR/storage"
 install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0750 "$APP_DIR/storage/app" "$APP_DIR/storage/logs"
 
 if [[ ! -e $APP_DIR/shared/.env ]]; then
-	install -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0640 "$SCRIPT_DIR/.env.staging.example" "$APP_DIR/shared/.env"
+	ENV_TMP=$(mktemp)
+	sed -e "s|/var/www/laravel-rust|$APP_DIR|g" -e "s/example\\.com/$DOMAIN/g" \
+		-e "s/^PORT=8080$/PORT=$WEB_PORT/" -e "s/^REVERB_PORT=8081$/REVERB_PORT=$REVERB_PORT/" \
+		-e "s/^REVERB_SERVER_PORT=8081$/REVERB_SERVER_PORT=$REVERB_PORT/" \
+		"$SCRIPT_DIR/.env.staging.example" > "$ENV_TMP"
+	install -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0640 "$ENV_TMP" "$APP_DIR/shared/.env"
+	rm -f -- "$ENV_TMP"
 	printf 'Created %s/shared/.env. Replace its placeholders before deployment.\n' "$APP_DIR"
 else
 	chown "$SERVICE_USER:$SERVICE_GROUP" "$APP_DIR/shared/.env"
 	chmod 0640 "$APP_DIR/shared/.env"
 fi
 
-for unit in laravel-rust.service laravel-rust-queue.service; do
+for unit in "${UNITS[@]}"; do
 	backup_file "/etc/systemd/system/$unit"
 	UNIT_TMP=$(mktemp "/etc/systemd/system/.$unit.XXXXXX")
 	sed "s|@APP_DIR@|$APP_DIR|g" "$SCRIPT_DIR/$unit" > "$UNIT_TMP"
@@ -111,17 +149,6 @@ for unit in laravel-rust.service laravel-rust-queue.service; do
 	UNIT_TMP=
 done
 
-if [[ ! -f $SCRIPT_DIR/Caddyfile ]]; then
-	fail "Missing $SCRIPT_DIR/Caddyfile."
-fi
-backup_file /etc/caddy/Caddyfile
-CADDY_TMP=$(mktemp /etc/caddy/.Caddyfile.XXXXXX)
-sed "s/example\\.com/$DOMAIN/g" "$SCRIPT_DIR/Caddyfile" > "$CADDY_TMP"
-chown root:root "$CADDY_TMP"
-chmod 0644 "$CADDY_TMP"
-mv -f -- "$CADDY_TMP" /etc/caddy/Caddyfile
-CADDY_TMP=
-
 SYSTEMCTL=/usr/bin/systemctl
 [[ -x $SYSTEMCTL ]] || fail "Missing $SYSTEMCTL."
 SUDOERS_FILE=/etc/sudoers.d/laravel-rust-deploy
@@ -130,8 +157,12 @@ UNIT_TMP=
 CADDY_TMP=
 SUDOERS_INSTALL_TMP=
 trap 'rm -f -- "$SUDOERS_TMP" "${UNIT_TMP:-}" "${CADDY_TMP:-}" "${SUDOERS_INSTALL_TMP:-}"' EXIT
-printf '%s ALL=(root) NOPASSWD: %s restart laravel-rust.service, %s restart laravel-rust-queue.service, %s stop laravel-rust.service, %s stop laravel-rust-queue.service\n' \
-	"$DEPLOY_USER" "$SYSTEMCTL" "$SYSTEMCTL" "$SYSTEMCTL" "$SYSTEMCTL" > "$SUDOERS_TMP"
+for unit in "${UNITS[@]}"; do
+	printf '%s ALL=(root) NOPASSWD: %s restart %s, %s stop %s\n' \
+		"$DEPLOY_USER" "$SYSTEMCTL" "$unit" "$SYSTEMCTL" "$unit"
+done > "$SUDOERS_TMP"
+printf '%s ALL=(%s) NOPASSWD: %s/releases/release-*/app migrate --force\n' \
+	"$DEPLOY_USER" "$SERVICE_USER" "$APP_DIR" >> "$SUDOERS_TMP"
 chmod 0440 "$SUDOERS_TMP"
 visudo -cf "$SUDOERS_TMP"
 backup_file "$SUDOERS_FILE"
@@ -143,12 +174,33 @@ mv -f -- "$SUDOERS_INSTALL_TMP" "$SUDOERS_FILE"
 SUDOERS_INSTALL_TMP=
 visudo -cf "$SUDOERS_FILE"
 
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-systemd-analyze verify /etc/systemd/system/laravel-rust.service /etc/systemd/system/laravel-rust-queue.service
+unit_paths=()
+for unit in "${UNITS[@]}"; do
+	unit_paths+=("/etc/systemd/system/$unit")
+done
+systemd-analyze verify "${unit_paths[@]}"
 systemctl daemon-reload
-systemctl enable laravel-rust.service laravel-rust-queue.service
-systemctl enable --now caddy
-systemctl reload caddy
+systemctl enable "${UNITS[@]}"
+
+backup_file "$CADDY_SITE"
+CADDY_TMP=$(mktemp "$(dirname "$CADDY_SITE")/.kilat-caddy.XXXXXX")
+{
+	printf '# Managed by Kilat Engine setup\n'
+	sed -e "s/example\\.com/$DOMAIN/g" -e "s/@WEB_PORT@/$WEB_PORT/g" -e "s/@REVERB_PORT@/$REVERB_PORT/g" "$SCRIPT_DIR/Caddyfile"
+} > "$CADDY_TMP"
+caddy validate --config "$CADDY_TMP" --adapter caddyfile
+chmod 0644 "$CADDY_TMP"
+mv -f -- "$CADDY_TMP" "$CADDY_SITE"
+CADDY_TMP=
+if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile ||
+	! systemctl enable --now caddy || ! systemctl reload caddy; then
+	if [[ -f $CADDY_SITE.backup.$STAMP ]]; then
+		mv -f -- "$CADDY_SITE.backup.$STAMP" "$CADDY_SITE"
+	else
+		rm -f -- "$CADDY_SITE"
+	fi
+	fail 'Caddy rejected the proposed configuration. The previous site file was restored.'
+fi
 
 printf 'VPS setup is ready. Edit %s/shared/.env before the first deployment.\n' "$APP_DIR"
 printf 'Set APP_URL=https://%s and replace APP_KEY and any service secrets.\n' "$DOMAIN"

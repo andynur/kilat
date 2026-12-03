@@ -2,30 +2,37 @@
 
 ## Direction
 
-An Indonesian flash-sale storefront with white surfaces, a warm paper background, and an orange purchase accent inspired by marketplace campaigns. Use an original Kilat wordmark, product photography, and a single-product layout. The page should feel busy only at the moment the round opens. Give the photo room, make the round state immediately legible, and place the claim action beside the stock it affects.
+Kilat Engine is a single-product Indonesian flash-sale demo. The Shopee Indonesia reference supplied for this project informs the red-orange masthead, compact campaign area, white modules on a gray canvas, and dark countdown tiles. Use Kilat's wordmark, Rona Mini photography, and the navigation the demo supports. Let the campaign introduce the product, then put the current round, stock, and claim action in a consistent reading order.
 
 Use Indonesian for storefront copy and the `id-ID` locale for display values. The timer uses server-supplied times and shows the remaining duration. Any displayed opening time includes a timezone. Mark the sale as a simulation in a single line near the claim action.
 
+The storefront has bold energy in the header and campaign, balanced rhythm between the campaign and compact modules, and minimal motion. Only the stock fill animates to show a real change.
+
 ## Visual system
 
-| Role | Value | Use |
-| --- | --- | --- |
-| Page | `#FAF7F3` | Warm canvas with white product and details surfaces |
-| Surface | `#FFFFFF` | Product details, sign-in, and mobile action bar |
-| Ink | `#211915` | Titles, timer, and main text |
-| Muted | `#62564E` | Secondary information and disabled explanations |
-| Signal orange | `#F4511E` | Stock bar fill and small live accent |
-| Action orange | `#BF360C` | Primary action with white label, accessible text and focus outline on light surfaces |
-| Warm tint | `#FFF0E8` | Countdown strip and stock track |
-| Divider | `#E9DED6` | Decorative separators and surface edges |
+Store shared tokens in [the storefront stylesheet](resources/css/app.css).
 
-Use a humanist sans such as DM Sans, with system sans fallbacks and tabular numerals for the timer and stock. Use a fluid 24–36 px product title, 16 px body, and 14 px supporting labels. Prefer 12 px corners on the photo and 8 px on inputs and buttons. Use an 8 px base spacing scale, with tighter grouping for timer labels and a larger gap between product and status content. Use one warm, well-lit product photo with a 4:3 crop and reserved dimensions. Use original or licensed imagery and record the source in the implementation.
+| Role | Token | Value | Use |
+| --- | --- | --- | --- |
+| Canvas and surface | `--canvas`, `--surface` | `#F4F4F4`, `#FFFFFF` | Gray gutters frame white modules, forms, and the mobile action bar |
+| Ink and muted | `--ink`, `--muted` | `#222222`, `#595959` | Titles, dark timer tiles, and secondary labels |
+| Brand | `--kilat-brand` | `#F34627` | Masthead edge, demo section rule, navigation progress, and stock fill |
+| Action | `--action` | `#D02F17` | Red-orange masthead and primary buttons with white text, links and focus rings on light surfaces |
+| Hover and active | `--action-hover`, `--action-active` | `#A82512`, `#8F1D0E` | Darken actions on interaction |
+| Tint | `--tint` | `#FFF0EC` | Countdown strip, stock track, and public demo credentials |
+| Divider and field border | `--divider`, `--field-border` | `#E5E5E5`, `#858585` | Thin separators and visible input outlines |
+| Success | `--success`, `--success-surface` | `#17623C`, `#EDF7F0` | Connected status dot and claim confirmation panel |
+
+Use a system sans for concise marketplace typography. Set the campaign title at 30–60 px, product title at 24–36 px, section headings at 20–30 px, body text at 16 px, and supporting labels at 14 px. Use 12 px for the units beneath the tabular timer digits. Controls use 4 px corners and panels use 6 px corners. Keep modules flat with 1 px separators. Set gutters to 16–24 px and group related controls within 8–16 px.
+
+Use the existing Kilat product photo with its 4:3 dimensions reserved. The campaign uses the action color beneath white copy and brightens toward the photo when both columns fit. Use a white primary action inside the campaign and a red-orange primary action on light surfaces. Reverse the focus ring to white on the masthead and campaign. Verify 4.5:1 contrast for normal text and 3:1 for the input outline.
 
 ## Layout
 
-- **Desktop.** Use a narrow header with the wordmark and account controls. Center a sale panel up to 1120 px wide. Put the product photo on the left and the product title, countdown, stock, claim action, and feedback on the right. A warm countdown strip is the visual signature.
-- **Mobile.** At widths below 768 px, place the title and countdown before the image so the round is readable on arrival. Stock, claim feedback, and the primary action share the same state at every width. Put the primary action and stock summary in a safe-area-aware sticky bottom bar when space permits. Keep content and focused controls clear of the bar at 320 px and at high zoom. Keep sign-in usable while the on-screen keyboard is open.
-- **Sign-in.** Reuse the wordmark and colors, with a focused form and a clear return path to the round. Show validation beside fields and move focus to the first actionable error.
+- **Shared header.** Place the Kilat wordmark and session action in a red-orange masthead. Align them with the content below. Keep navigation limited to available destinations.
+- **Landing.** Present a compact campaign with a product photo, demo entry, and direct round preview. Set campaign copy and photography side by side from 620 px. Stack the campaign on narrower screens, and place demo instructions, credentials, and technical context in white modules below. Use two columns in the lower modules from 880 px when credentials fit comfortably.
+- **Sale.** Center a product panel up to 1200 px wide. On desktop, use the left column for the photo and the right column for the title, countdown, stock, claim, and feedback. Use dark numeric tiles on the orange-tinted countdown strip. Below 768 px, put the title and countdown first. Stick the stock summary and primary action above the safe area when viewport space permits, and keep the result visible when feedback is present.
+- **Sign-in.** Reuse the masthead, focus patterns, and action colors. Put the form in a single white module with a return link to the round. Show validation beside fields and move focus to the first actionable error. Keep the form usable with the on-screen keyboard open.
 
 ## States and language
 
@@ -45,4 +52,4 @@ A confirmed claim takes priority over sold-out and ended messaging in the partic
 
 ## Review evidence
 
-Capture the main sale states at 320, 390, 768, and 1440 px. Review keyboard navigation, visible focus, zoom, contrast, screen-reader announcements, unstable network transitions, and content overlap. Use the repository's anti-slop core, UI, and mobile skills when implementing or reviewing the screens. Preserve visual evidence with FS-05.
+Review landing, sign-in, and the main sale states at 320, 390, 768, and 1440 px. Check the transitions around 620 and 880 px, keyboard focus on orange and white surfaces, text and input contrast, zoom, announcements, and mobile action bar overlap. Verify guest sign-in, return to the intended round, real stock connection, and a claim retained after reload.

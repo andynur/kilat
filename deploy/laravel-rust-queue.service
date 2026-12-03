@@ -2,6 +2,7 @@
 Description=Kilat Engine queue worker
 After=network-online.target laravel-rust.service
 Wants=network-online.target
+ConditionFileIsExecutable=@APP_DIR@/current/app
 
 [Service]
 Type=simple
@@ -9,7 +10,7 @@ User=laravel-rust
 Group=laravel-rust
 WorkingDirectory=@APP_DIR@/current
 EnvironmentFile=@APP_DIR@/shared/.env
-ExecStart=@APP_DIR@/current/app queue:work --concurrency=1
+ExecStart=/usr/bin/env @APP_DIR@/current/app queue:work --concurrency=1
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=150

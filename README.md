@@ -35,7 +35,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:8080](http://localhost:8080) for the starter page or [http://localhost:8080/up](http://localhost:8080/up) for the health check. The dev command starts the web server, queue worker, and Vite. SQLite data lives at `storage/app/database.sqlite`. If you change the local bind address or port, update `APP_URL` and keep `HOST` and `PORT` in sync with `SERVER_HOST` and `SERVER_PORT`.
+Open [http://localhost:8080](http://localhost:8080) for the portfolio landing page or [http://localhost:8080/up](http://localhost:8080/up) for the health check. The dev command starts the web server, queue worker, and Vite. SQLite data lives at `storage/app/database.sqlite`. If you change the local bind address or port, update `APP_URL` and keep `HOST` and `PORT` in sync with `SERVER_HOST` and `SERVER_PORT`.
 
 ## Contributing
 
@@ -66,7 +66,7 @@ npm run build
 
 The deployment uses a local musl build, SSH, and `rsync`. It installs the `kilat` binary as `app` in each release directory alongside the built assets and views. The server stores `.env` in `/var/www/laravel-rust/shared/` and SQLite data in `/var/www/laravel-rust/storage/`. The `current` symlink changes only after migrations succeed. A failed health check restores the previous release and service state.
 
-The web process and queue worker run as the `laravel-rust` user in separate systemd services. Caddy terminates HTTPS and proxies to `127.0.0.1:8080`. The SQLite file uses the framework's default connection pool and journal settings; WAL is not enabled explicitly.
+The web process, single queue worker, and staging Reverb server run as the `laravel-rust` user in separate systemd services. Caddy terminates HTTPS, proxies web requests to the loopback web port, and routes `/app/*` WebSocket upgrades to the loopback Reverb port. The defaults are 8080 and 8081. The staging web app trusts forwarding headers from `127.0.0.1` so its redirects use the public HTTPS scheme. The queue worker posts signed broadcasts directly to Reverb over loopback. The SQLite file uses the framework's default connection pool and journal settings.
 
 <details>
 <summary><strong>Set up and deploy to an Ubuntu VPS</strong></summary>
@@ -87,9 +87,15 @@ The web process and queue worker run as the `laravel-rust` user in separate syst
    ssh VPS_USER@VPS_HOST 'sudo env DOMAIN=staging.example.com bash /tmp/laravel-rust-deploy/setup-vps.sh'
    ```
 
-   The script installs Caddy from its official Ubuntu repository when needed. It backs up existing Caddy and systemd files before it replaces them. It enables the app units but waits for the first deployment before starting them.
+   On a shared Caddy host whose main Caddyfile already imports `/etc/caddy/sites-enabled/*.caddy`, use free loopback ports and install only the Kilat site file:
 
-5. Edit `/var/www/laravel-rust/shared/.env` on the VPS. Set `APP_NAME="Kilat Engine"`, `APP_ENV=staging`, `APP_DEBUG=false`, `APP_URL=https://staging.example.com`, and a unique `APP_KEY`. Keep the provided persistent SQLite URL. If you set a custom `APP_DIR`, update the path in `DATABASE_URL` to point to the database under that directory. Keep `HOST=127.0.0.1` and `PORT=8080` unless you also change the Caddy upstream. Keep secrets out of the repository.
+   ```sh
+   ssh VPS_USER@VPS_HOST 'sudo env DOMAIN=staging.example.com CADDY_MODE=import WEB_PORT=18080 REVERB_PORT=18081 bash /tmp/laravel-rust-deploy/setup-vps.sh'
+   ```
+
+   The script installs Caddy from its official Ubuntu repository when needed. It backs up existing Caddy and systemd files before it replaces them. It enables the app units and starts them on the first deployment. Run setup again when upgrading an existing staging server, then open a new SSH session to pick up the deploy account's group membership.
+
+5. Edit `/var/www/laravel-rust/shared/.env` on the VPS. Set `APP_NAME="Kilat Engine"`, `APP_ENV=staging`, `APP_DEBUG=false`, `APP_URL=https://staging.example.com`, and a unique `APP_KEY`. Keep the persistent SQLite path under the configured application directory. On upgrade, merge the Reverb and secure cookie settings from [the staging template](deploy/.env.staging.example) into the existing file and match the loopback ports configured in Caddy. Keep secrets out of the repository.
 
    Generate an app key with the local binary and set the result in the shared environment file:
 
@@ -97,7 +103,9 @@ The web process and queue worker run as the `laravel-rust` user in separate syst
    cargo run -- key:generate --show
    ```
 
-   The deploy account needs passwordless `sudo` only for restart and stop operations on `laravel-rust.service` and `laravel-rust-queue.service`. The setup script writes and validates that restricted sudoers rule.
+   Generate separate random values for `REVERB_APP_KEY` and `REVERB_APP_SECRET`. Set `REVERB_APP_ALLOWED_ORIGINS` to the staging hostname without its scheme. Use the loopback worker settings from the template. Store the secret on the VPS. The deploy script retrieves the public app key and hostname for the browser build.
+
+   The setup script grants the deploy account group read access to the runtime environment. Use a trusted deploy account. It writes and validates a sudoers rule for restart and stop operations on the three units and for executing release migrations as `laravel-rust`.
 
 ### First deployment
 
@@ -116,7 +124,18 @@ Then run:
 ./deploy.sh
 ```
 
-The script runs `cargo zigbuild --release`, builds the frontend with `npm ci` and `npm run build`, creates a unique release, links shared state, runs `./app migrate --force`, changes `current`, restarts both services, and checks `/up` from the VPS.
+The script runs `cargo zigbuild --locked --release`, builds the frontend with `npm ci` and `npm run build`, creates a unique release, normalizes the uploaded asset and view permissions, links shared state, and runs migrations as `laravel-rust`. It switches `current`, restarts the three services, and checks web health, the frontend assets referenced by the home and sign-in pages, and the WebSocket handshake on loopback. It also verifies that the queue worker is active. Activation failures restore the previous release and service state before pruning.
+
+### Public portfolio demo
+
+To enable the demo on staging, set `KILAT_PORTFOLIO_DEMO_PASSWORD` in `shared/.env` to a dedicated password intended for public display. Run `sales:portfolio:provision` from the active release on the VPS as the application user:
+
+```sh
+cd /var/www/laravel-rust/current
+sudo -u laravel-rust ./app sales:portfolio:provision
+```
+
+Set `KILAT_PORTFOLIO_ROUND_ID` to the printed round ID and restart `laravel-rust.service`. The landing page displays the shared portfolio credentials and links to that round. The command provisions the account once and creates a fresh 30-day round on every run. To offer a fresh claim when the shared account has already claimed or the round expires, run the command again and update the configured round ID. The 60-second benchmark fixtures use separate rounds and accounts.
 
 Install these tools on the local build machine before deployment:
 
@@ -142,8 +161,28 @@ Check service logs with:
 ```sh
 sudo journalctl -u laravel-rust.service -n 100 --no-pager
 sudo journalctl -u laravel-rust-queue.service -n 100 --no-pager
+sudo journalctl -u laravel-rust-reverb.service -n 100 --no-pager
 sudo journalctl -u caddy.service -n 100 --no-pager
 ```
+
+### Staging smoke test and recovery
+
+1. From outside the VPS, check `https://staging.example.com/up` and open the sale page in a browser. Verify that the session cookie is secure, the WebSocket connects over WSS, and the browser subscribes to the fresh round. Check that an unlisted origin is rejected and that Caddy returns 404 for `/apps/*`.
+2. Provision disposable accounts and a fresh round with `sales:accounts:provision` and `sales:round:create` from the active release as `laravel-rust`. Sign in and claim from one browser while a second browser watches the same round. Check the confirmation after reload, the live stock decrement, and the matching stock and version in SQLite.
+3. On the VPS, use `sudo systemctl show -p User -p MainPID -p LimitNOFILE` for each app unit and check listeners with `sudo ss -ltnp`. Verify one queue worker, Reverb on loopback, and the baseline Reverb limits of 1,200 connections, four channels per connection, and 10,000 bytes per message. Record the web, queue, and Reverb journals. Restart Reverb and the worker separately and repeat the disposable claim check after the browser reconnects.
+4. To rehearse release rollback, deploy a second compatible release and record both release directory names. As the deploy user, point `current` back to the previous directory with `ln -s "$previous_release" "$app_dir/.rollback"` followed by `mv -Tf "$app_dir/.rollback" "$app_dir/current"`. Restart the web, Reverb, and queue units, then repeat the HTTPS, WSS, and claim checks.
+5. Rehearse database recovery using only disposable staging data. Run this on the VPS as `laravel-rust`, using the actual SQLite path:
+
+   ```sh
+   db=/var/www/laravel-rust/storage/database.sqlite
+   state=$(mktemp -d /var/www/laravel-rust/storage/rehearsal.XXXXXX)
+   sqlite3 "$db" ".backup '$state/snapshot.sqlite'"
+   sqlite3 "$state/snapshot.sqlite" 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
+   sqlite3 "$state/restored.sqlite" ".restore '$state/snapshot.sqlite'"
+   sqlite3 "$state/restored.sqlite" 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
+   ```
+
+   Both integrity checks should report `ok` with no foreign-key violations. Compare round, stock version, and claim totals in the restored copy with the snapshot. To exercise app recovery, stop the three units, point `DATABASE_URL` in the disposable environment at the restored copy, then restart the units. Verify the restored round and its claims over HTTPS before switching back. Keep the original SQLite file and its sidecars together throughout the rehearsal.
 
 </details>
 

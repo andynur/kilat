@@ -1,4 +1,5 @@
 mod inspire;
+mod sale_fixtures;
 
 use laravel::schedule::{self, Schedule};
 

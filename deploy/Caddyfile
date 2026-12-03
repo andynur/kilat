@@ -8,5 +8,13 @@ example.com {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
-	reverse_proxy 127.0.0.1:8080
+	handle /app/* {
+		reverse_proxy 127.0.0.1:@REVERB_PORT@
+	}
+	handle /apps/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy 127.0.0.1:@WEB_PORT@
+	}
 }
