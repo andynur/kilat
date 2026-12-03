@@ -4,7 +4,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const [, , mode, configPath] = process.argv;
 const config = JSON.parse(await readFile(configPath, 'utf8'));
-const { http, ws, round, clients = 0, hold = 300, expect = 10, sessionFile } = config;
+const { http, ws, round, clients = 0, hold = 300, expect = 10, connectBatch = 50, sessionFile } = config;
+if (!Number.isInteger(connectBatch) || connectBatch < 1 || connectBatch > 50) {
+    throw new Error('connectBatch must be an integer from 1 to 50');
+}
 const channel = mode === 'fanout' ? `benchmark.fs07.${round}` : `sales.${round}`;
 const sale = `/sales/${round}`;
 const retryable = new Set(['contention', 'timeout', 'network']);
@@ -208,8 +211,8 @@ function subscribe() {
     return {
         records,
         async start() {
-            for (let offset = 0; offset < clients; offset += 50) {
-                for (const record of records.slice(offset, offset + 50)) connect(record);
+            for (let offset = 0; offset < clients; offset += connectBatch) {
+                for (const record of records.slice(offset, offset + connectBatch)) connect(record);
                 await sleep(100);
             }
             if (mode === 'recovery') {
